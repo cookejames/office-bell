@@ -173,13 +173,17 @@ void setup() {
   
   // Initialize and test speaker
   Serial.println("Initializing speaker...");
+  auto spk_cfg = M5.Speaker.config();
+  spk_cfg.magnification = 32;
+  M5.Speaker.config(spk_cfg);
+
   M5.Speaker.begin();
-  M5.Speaker.setVolume(100);  // Set volume (0-255)
+  M5.Speaker.setVolume(255);  // Set volume (0-255)
   Serial.println("Speaker initialized");
   
   // Play a test tone to verify speaker works
   Serial.println("Playing test tone...");
-  M5.Speaker.tone(440, 200);  // A4 note for 200ms
+  M5.Speaker.tone(800, 200);  // A4 note for 200ms
   delay(300);
   Serial.println("Test tone complete");
 
