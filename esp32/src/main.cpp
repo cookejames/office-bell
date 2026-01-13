@@ -4,16 +4,42 @@
 #include <ArduinoJson.h>
 #include <M5Unified.h>
 #include <string.h>
+#include <FastLED.h>
 #include "config.h"
 
 WiFiClientSecure net;
 MQTTClient client = MQTTClient(512);
 
+// RGB LED configuration
+// LED_PIN and NUM_LEDS are defined in config.h
+CRGB leds[NUM_LEDS];
+
 // Configuration is loaded from config.h
 // All secrets and settings are defined there
 
+void updateLEDStatus() {
+  bool wifiConnected = (WiFi.status() == WL_CONNECTED);
+  bool mqttConnected = client.connected();
+  
+  if (wifiConnected && mqttConnected) {
+    // White: Both connected
+    leds[0] = CRGB(255, 255, 255);
+  } else if (wifiConnected && !mqttConnected) {
+    // Amber: WiFi connected but MQTT not connected
+    leds[0] = CRGB(255, 191, 0);  // Amber color
+  } else {
+    // Red: Not connected to WiFi or MQTT
+    leds[0] = CRGB(255, 0, 0);
+  }
+  
+  FastLED.show();
+}
+
 void playChime() {
   Serial.println("Starting chime sequence...");
+  
+  // Save current LED state
+  CRGB savedColor = leds[0];
   
   // Ensure speaker is enabled and set volume
   M5.Speaker.setVolume(255);  // Set to max volume (0-255)
@@ -22,15 +48,25 @@ void playChime() {
   for (int i = 0; i < CHIME_REPEAT_COUNT; i++) {
     Serial.printf("Playing tone %d/%d: %d Hz for %d ms\n", 
                   i + 1, CHIME_REPEAT_COUNT, CHIME_FREQUENCY, CHIME_DURATION);
-    M5.Speaker.tone(CHIME_FREQUENCY, CHIME_DURATION);
     
-    // Wait for tone to finish, plus interval (except for last tone)
+    // Flash LED red with each chime
+    leds[0] = CRGB(255, 0, 0);  // Red
+    FastLED.show();
+    
+    M5.Speaker.tone(CHIME_FREQUENCY, CHIME_DURATION);
+    delay(CHIME_DURATION);  // Wait for tone to finish
+    
+    // Turn LED off between chimes (or restore to saved color)
     if (i < CHIME_REPEAT_COUNT - 1) {
-      delay(CHIME_DURATION + CHIME_INTERVAL);
-    } else {
-      delay(CHIME_DURATION);  // Last tone, no interval needed
+      leds[0] = CRGB(0, 0, 0);  // Off
+      FastLED.show();
+      delay(CHIME_INTERVAL);
     }
   }
+  
+  // Restore LED to previous status color
+  leds[0] = savedColor;
+  FastLED.show();
   
   Serial.println("Chime sequence complete");
 }
@@ -49,8 +85,10 @@ void connectWiFi() {
 
   if (WiFi.status() == WL_CONNECTED) {
     Serial.printf("\nWiFi connected! IP: %s\n", WiFi.localIP().toString().c_str());
+    updateLEDStatus();  // Update LED status after WiFi connection
   } else {
     Serial.println("\nWiFi connection failed!");
+    updateLEDStatus();  // Update LED to red
     while (1) delay(1000); // Halt on failure
   }
 }
@@ -123,6 +161,7 @@ void connectAWS() {
     Serial.println("\nConnected to AWS IoT!");
     client.subscribe(MQTT_TOPIC);
     Serial.printf("Subscribed to: %s\n", MQTT_TOPIC);
+    updateLEDStatus();  // Update LED to white (both connected)
   } else {
     Serial.println("\nAWS IoT connection failed!");
     Serial.printf("Error code: %d\n", client.lastError());
@@ -131,6 +170,7 @@ void connectAWS() {
     Serial.println("2. Certificate mismatch - ensure cert matches the private key");
     Serial.println("3. Network connectivity - check WiFi connection");
     Serial.println("4. AWS IoT endpoint - verify the endpoint is correct");
+    updateLEDStatus();  // Update LED to amber (WiFi connected but MQTT not)
     while (1) delay(1000); // Halt on failure
   }
 }
@@ -166,6 +206,13 @@ void setup() {
   delay(1000);
   Serial.println("\n\nOffice Doorbell");
   Serial.println("Initializing...\n");
+
+  // Initialize RGB LED
+  FastLED.addLeds<SK6812, LED_PIN, GRB>(leds, NUM_LEDS);
+  FastLED.setBrightness(50);  // Set brightness (0-255)
+  leds[0] = CRGB(255, 0, 0);  // Start with red (not connected)
+  FastLED.show();
+  Serial.println("RGB LED initialized on pin G27");
 
   // Initialize M5Stack (for speaker only)
   auto cfg = M5.config();
@@ -203,9 +250,17 @@ void loop() {
   client.loop();
   delay(10); // Small delay to prevent watchdog issues
 
+  // Update LED status periodically
+  static unsigned long lastLEDUpdate = 0;
+  if (millis() - lastLEDUpdate > 500) {  // Update every 500ms
+    updateLEDStatus();
+    lastLEDUpdate = millis();
+  }
+
   // Check WiFi connection
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("WiFi disconnected! Reconnecting...");
+    updateLEDStatus();  // Update to red
     connectWiFi();
     connectAWS();
   }
@@ -213,6 +268,7 @@ void loop() {
   // Check MQTT connection
   if (!client.connected()) {
     Serial.println("MQTT disconnected! Reconnecting...");
+    updateLEDStatus();  // Update to amber (WiFi connected but MQTT not)
     connectAWS();
   }
 }
