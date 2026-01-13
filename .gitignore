@@ -1,0 +1,32 @@
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/.terraform.lock.hcl
+terraform/*.tfvars
+terraform/outputs.json
+
+# Lambda
+lambda/doorbell_handler.zip
+lambda/node_modules/
+lambda/package-lock.json
+
+# PlatformIO
+esp32/.pio/
+esp32/.vscode/
+esp32/config.h
+esp32/src/config.h
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+outputs.json
+.venv/
