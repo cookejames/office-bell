@@ -150,8 +150,9 @@ resource "aws_lambda_function" "doorbell_handler" {
 
   environment {
     variables = {
-      IOT_ENDPOINT = data.aws_iot_endpoint.endpoint.endpoint_address
-      MQTT_TOPIC   = var.mqtt_topic
+      IOT_ENDPOINT        = data.aws_iot_endpoint.endpoint.endpoint_address
+      MQTT_TOPIC          = var.mqtt_topic
+      SLACK_SIGNING_SECRET = var.slack_signing_secret
     }
   }
 }

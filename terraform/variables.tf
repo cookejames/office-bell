@@ -21,3 +21,10 @@ variable "esp32_thing_name" {
   type        = string
   default     = "m5stack-echo-doorbell"
 }
+
+variable "slack_signing_secret" {
+  description = "Slack signing secret for request verification (get from Slack app settings)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}

@@ -71,12 +71,23 @@ terraform init
 
 3. Review and customize variables in `variables.tf` if needed
 
-4. Deploy the infrastructure:
+4. **Get your Slack Signing Secret** (see step 2.1 below) before deploying
+
+5. Deploy the infrastructure with the Slack signing secret:
+```bash
+terraform apply -var="slack_signing_secret=your_slack_signing_secret_here"
+```
+
+   Or create a `terraform.tfvars` file:
+```hcl
+slack_signing_secret = "your_slack_signing_secret_here"
+```
+   Then deploy:
 ```bash
 terraform apply
 ```
 
-5. Save the outputs:
+6. Save the outputs:
 ```bash
 terraform output -json > ../outputs.json
 ```
@@ -87,18 +98,26 @@ Important outputs:
 - `esp32_certificate_pem`: Certificate for ESP32
 - `esp32_private_key`: Private key for ESP32
 
-### 2. Configure Slack Slash Command
+**Note:** The Slack signing secret is required for request verification. The Lambda function will reject requests that don't have a valid Slack signature.
+
+### 2.1. Get Slack Signing Secret
 
 1. Go to [Slack API Apps](https://api.slack.com/apps)
 2. Create a new app or select existing app
-3. Navigate to "Slash Commands"
-4. Create a new command:
+3. Navigate to **Basic Information** → **App Credentials**
+4. Copy the **Signing Secret** (starts with something like `a1b2c3d4e5f6...`)
+5. Save this secret - you'll need it for Terraform deployment
+
+### 2.2. Configure Slack Slash Command
+
+1. In your Slack app, navigate to **Slash Commands**
+2. Create a new command:
    - Command: `/bell`
    - Request URL: Use the `lambda_function_url` from Terraform output
    - Short Description: "Ring the office doorbell"
    - Usage Hint: (optional)
-5. Install the app to your workspace
-6. Copy the "Verification Token" (if using Slack's verification)
+3. **Install the app to your workspace** (if not already installed)
+4. The Lambda function will automatically verify requests using the signing secret
 
 ### 3. Configure ESP32 Code
 
@@ -167,12 +186,17 @@ Edit the `playChime()` function in `esp32/src/main.cpp` to customize the doorbel
 
 Update the `mqtt_topic` variable in:
 - `terraform/variables.tf`
-- `lambda/doorbell_handler.py`
+- `lambda/doorbell_handler.js`
 - `esp32/src/main.cpp`
 
-### Add Slack Verification
+### Slack Signature Verification
 
-If you want to verify Slack requests, update the Lambda function to check the verification token.
+The Lambda function automatically verifies all incoming requests using Slack's signature verification. This ensures that:
+- Requests actually come from Slack
+- Requests haven't been tampered with
+- Replay attacks are prevented (requests older than 5 minutes are rejected)
+
+The signing secret is configured via the `slack_signing_secret` Terraform variable and stored as an environment variable in the Lambda function.
 
 ## Troubleshooting
 
@@ -194,16 +218,21 @@ If you want to verify Slack requests, update the Lambda function to check the ve
 
 ### Slack Command Not Responding
 - Verify the Function URL is correct in Slack app settings
-- Check Lambda logs in CloudWatch
-- Ensure Lambda function has proper permissions
+- Check Lambda logs in CloudWatch for signature verification errors
+- Ensure the `SLACK_SIGNING_SECRET` environment variable is set correctly
+- Verify Lambda function has proper permissions
+- Check that the signing secret matches the one in your Slack app settings
 
 ## Security Notes
 
-- Never commit certificates or private keys to version control
-- Consider using AWS Secrets Manager for sensitive data
-- Use Slack's verification token for production
-- Consider adding authentication to the Lambda Function URL
-- Regularly rotate IoT certificates
+- **Never commit certificates, private keys, or signing secrets to version control**
+- The `terraform.tfvars` file (if used) should be in `.gitignore`
+- Slack signature verification is enabled by default - all requests are verified
+- The signing secret is stored as a sensitive Terraform variable and Lambda environment variable
+- Consider using AWS Secrets Manager for sensitive data in production
+- Consider adding authentication to the Lambda Function URL for additional security
+- Regularly rotate IoT certificates and Slack signing secrets
+- The Lambda function rejects requests with invalid signatures or timestamps older than 5 minutes
 
 ## Cleanup
 
