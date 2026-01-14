@@ -77,8 +77,14 @@ void connectWiFi() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   int attempts = 0;
-  while (WiFi.status() != WL_CONNECTED && attempts < 20) {
-    delay(500);
+  int baseDelay = 500;  // Base delay in milliseconds
+  int maxDelay = 5000;   // Maximum delay in milliseconds
+  
+  while (WiFi.status() != WL_CONNECTED && attempts < 10) {
+    // Exponential backoff: delay increases with each attempt
+    // Formula: min(baseDelay * 2^attempt, maxDelay)
+    int currentDelay = min(baseDelay * (1 << min(attempts, 3)), maxDelay);
+    delay(currentDelay);
     Serial.print(".");
     attempts++;
   }
@@ -88,8 +94,22 @@ void connectWiFi() {
     updateLEDStatus();  // Update LED status after WiFi connection
   } else {
     Serial.println("\nWiFi connection failed!");
+    Serial.println("Waiting 30 seconds before resetting...");
     updateLEDStatus();  // Update LED to red
-    while (1) delay(1000); // Halt on failure
+    
+    // Wait 30 seconds with LED flashing to indicate reset countdown
+    for (int i = 0; i < 30; i++) {
+      leds[0] = CRGB(255, 0, 0);  // Red
+      FastLED.show();
+      delay(500);
+      leds[0] = CRGB(0, 0, 0);  // Off
+      FastLED.show();
+      delay(500);
+    }
+    
+    Serial.println("Resetting controller...");
+    delay(1000);
+    ESP.restart();  // Reset the ESP32
   }
 }
 
@@ -225,7 +245,7 @@ void setup() {
   M5.Speaker.config(spk_cfg);
 
   M5.Speaker.begin();
-  M5.Speaker.setVolume(255);  // Set volume (0-255)
+  M5.Speaker.setVolume(100);  // Set volume (0-255)
   Serial.println("Speaker initialized");
   
   // Play a test tone to verify speaker works
