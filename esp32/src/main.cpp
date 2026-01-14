@@ -20,7 +20,7 @@ MQTTClient client = MQTTClient(512);
 CRGB leds[NUM_LEDS];
 
 // Speaker volume (0-255)
-int speakerVolume = 10;
+int speakerVolume = 255;
 
 // Configuration is loaded from config.h
 // All secrets and settings are defined there
@@ -52,25 +52,56 @@ void playChime() {
   // Ensure speaker is enabled and set volume
   M5.Speaker.setVolume(speakerVolume);
   
-  // Play chimes in a loop
-  for (int i = 0; i < CHIME_REPEAT_COUNT; i++) {
-    Serial.printf("Playing tone %d/%d: %d Hz for %d ms\n", 
-                  i + 1, CHIME_REPEAT_COUNT, CHIME_FREQUENCY, CHIME_DURATION);
-    
-    // Flash LED red with each chime
-    leds[0] = CRGB(255, 0, 0);  // Red
-    FastLED.show();
-    
-    M5.Speaker.tone(CHIME_FREQUENCY, CHIME_DURATION);
-    delay(CHIME_DURATION);  // Wait for tone to finish
-    
-    // Turn LED off between chimes (or restore to saved color)
-    if (i < CHIME_REPEAT_COUNT - 1) {
-      leds[0] = CRGB(0, 0, 0);  // Off
-      FastLED.show();
-      delay(CHIME_INTERVAL);
-    }
-  }
+  // Complex doorbell chime pattern: Musical Ding-Dong-Ding-Dong
+  // Using musical notes: C5, E5, G5 (C major chord) for "Ding"
+  // And C4, E4, G4 (lower C major chord) for "Dong"
+  
+  // First "Ding" sequence - higher chord (C5, E5, G5)
+  int ding1_freq = 523;  // C5
+  int ding2_freq = 659;  // E5
+  int ding3_freq = 784;  // G5
+  int ding_note_duration = 150;  // ms per note
+  int ding_pause = 50;  // ms between notes
+  
+  // Second "Dong" sequence - lower chord (C4, E4, G4)
+  int dong1_freq = 262;  // C4
+  int dong2_freq = 330;  // E4
+  int dong3_freq = 392;  // G4
+  int dong_note_duration = 200;  // ms per note
+  int dong_pause = 60;  // ms between notes
+  
+  // Flash LED blue for the entire chime
+  leds[0] = CRGB(0, 0, 255);  // Blue
+  FastLED.show();
+  
+  // First "Ding" - play three notes in quick succession (arpeggio)
+  Serial.println("Playing Ding (high chord)...");
+  M5.Speaker.tone(ding1_freq, ding_note_duration);
+  delay(ding_note_duration);
+  delay(ding_pause);
+  
+  M5.Speaker.tone(ding2_freq, ding_note_duration);
+  delay(ding_note_duration);
+  delay(ding_pause);
+  
+  M5.Speaker.tone(ding3_freq, ding_note_duration);
+  delay(ding_note_duration);
+  
+  // Pause between Ding and Dong
+  delay(200);
+  
+  // First "Dong" - play three lower notes
+  Serial.println("Playing Dong (low chord)...");
+  M5.Speaker.tone(dong1_freq, dong_note_duration);
+  delay(dong_note_duration);
+  delay(dong_pause);
+  
+  M5.Speaker.tone(dong2_freq, dong_note_duration);
+  delay(dong_note_duration);
+  delay(dong_pause);
+  
+  M5.Speaker.tone(dong3_freq, dong_note_duration);
+  delay(dong_note_duration);
   
   // Restore LED to previous status color
   leds[0] = savedColor;
@@ -288,7 +319,7 @@ void setup() {
   M5.Speaker.config(spk_cfg);
 
   M5.Speaker.begin();
-  M5.Speaker.setVolume(speakerVolume);
+  M5.Speaker.setVolume(100);
   Serial.printf("Speaker initialized with volume: %d\n", speakerVolume);
   
   // Play a test tone to verify speaker works

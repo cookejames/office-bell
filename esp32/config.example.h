@@ -59,12 +59,6 @@ rqXRfboQnoZsG4q5WTP468SQvvG5
 -----END CERTIFICATE-----
 )EOF";
 
-// Doorbell chime configuration
-const int CHIME_FREQUENCY = 800;  // Hz
-const int CHIME_DURATION = 300;   // milliseconds
-const int CHIME_INTERVAL = 200;   // milliseconds between chimes
-const int CHIME_REPEAT_COUNT = 5; // Number of times to play the chime
-
 // RGB LED configuration
 const int LED_PIN = 27;  // GPIO pin for SK6812 RGB LED (G27)
 const int NUM_LEDS = 1;  // Number of LEDs in the strip
