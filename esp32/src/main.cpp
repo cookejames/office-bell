@@ -7,12 +7,20 @@
 #include <FastLED.h>
 #include "config.h"
 
+// ESP-IDF includes for WiFi Enterprise
+#include "esp_wifi.h"
+#include "esp_wpa2.h"
+#include "esp_event.h"
+
 WiFiClientSecure net;
 MQTTClient client = MQTTClient(512);
 
 // RGB LED configuration
 // LED_PIN and NUM_LEDS are defined in config.h
 CRGB leds[NUM_LEDS];
+
+// Speaker volume (0-255)
+int speakerVolume = 10;
 
 // Configuration is loaded from config.h
 // All secrets and settings are defined there
@@ -42,7 +50,7 @@ void playChime() {
   CRGB savedColor = leds[0];
   
   // Ensure speaker is enabled and set volume
-  M5.Speaker.setVolume(255);  // Set to max volume (0-255)
+  M5.Speaker.setVolume(speakerVolume);
   
   // Play chimes in a loop
   for (int i = 0; i < CHIME_REPEAT_COUNT; i++) {
@@ -74,7 +82,42 @@ void playChime() {
 void connectWiFi() {
   Serial.printf("Connecting to WiFi: %s\n", WIFI_SSID);
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  
+  if (WIFI_ENTERPRISE_ENABLED) {
+    // WPA2 Enterprise (PEAP with MSCHAPV2)
+    Serial.println("Using WPA2 Enterprise (PEAP/MSCHAPV2)");
+    Serial.printf("SSID: %s\n", WIFI_SSID);
+    Serial.printf("Username: %s\n", WIFI_ENTERPRISE_USERNAME);
+    
+    // Disconnect and clear any previous WiFi config
+    WiFi.disconnect(true);
+    delay(100);
+    
+    // Set WiFi mode to station
+    WiFi.mode(WIFI_STA);
+    
+    // Configure WPA2 Enterprise using ESP-IDF WPA2 API
+    // Set identity (usually same as username for PEAP)
+    esp_wifi_sta_wpa2_ent_set_identity((uint8_t*)WIFI_ENTERPRISE_USERNAME, strlen(WIFI_ENTERPRISE_USERNAME));
+    
+    // Set username and password for PEAP/MSCHAPV2
+    esp_wifi_sta_wpa2_ent_set_username((uint8_t*)WIFI_ENTERPRISE_USERNAME, strlen(WIFI_ENTERPRISE_USERNAME));
+    esp_wifi_sta_wpa2_ent_set_password((uint8_t*)WIFI_ENTERPRISE_PASSWORD, strlen(WIFI_ENTERPRISE_PASSWORD));
+    
+    // Trust certificate on first use - don't set CA cert (NULL means trust on first use)
+    // This allows connection even if the certificate isn't pre-verified
+    esp_wifi_sta_wpa2_ent_set_ca_cert(NULL, 0);
+    
+    // Enable enterprise mode (PEAP/MSCHAPV2 is the default)
+    // Note: The enable function doesn't require a config parameter in this API version
+    esp_wifi_sta_wpa2_ent_enable();
+    
+    // Begin connection with SSID only (credentials already set above)
+    WiFi.begin(WIFI_SSID);
+  } else {
+    // Regular WPA2/WPA3
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  }
 
   int attempts = 0;
   int baseDelay = 500;  // Base delay in milliseconds
@@ -245,8 +288,8 @@ void setup() {
   M5.Speaker.config(spk_cfg);
 
   M5.Speaker.begin();
-  M5.Speaker.setVolume(100);  // Set volume (0-255)
-  Serial.println("Speaker initialized");
+  M5.Speaker.setVolume(speakerVolume);
+  Serial.printf("Speaker initialized with volume: %d\n", speakerVolume);
   
   // Play a test tone to verify speaker works
   Serial.println("Playing test tone...");

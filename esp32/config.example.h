@@ -5,8 +5,15 @@
 #define CONFIG_H
 
 // WiFi credentials
+// Set WIFI_ENTERPRISE_ENABLED to true to use WPA2 Enterprise (PEAP/MSCHAPV2)
+// Set to false for regular WPA2/WPA3
+const bool WIFI_ENTERPRISE_ENABLED = false;
 const char* WIFI_SSID = "YOUR_WIFI_SSID";
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+
+// WiFi Enterprise credentials (only used if WIFI_ENTERPRISE_ENABLED is true)
+const char* WIFI_ENTERPRISE_USERNAME = "YOUR_USERNAME";
+const char* WIFI_ENTERPRISE_PASSWORD = "YOUR_PASSWORD";
 
 // AWS IoT configuration
 const char* AWS_IOT_ENDPOINT = "YOUR_IOT_ENDPOINT.iot.REGION.amazonaws.com";
